@@ -35,10 +35,18 @@ class MainActivity : Activity() {
     private lateinit var exportButton: Button
     private var workingBitmap: Bitmap? = null
     private var sourceBitmap: Bitmap? = null
-    private lateinit var profileSpinner: Spinner
-    private lateinit var strengthSeekBar: SeekBar
-    private lateinit var strengthLabel: TextView
-    private var selectedProfile = AerochromeProcessor.CaptureProfile.FULL_SPECTRUM
+    private lateinit var whiteBalanceSpinner: Spinner
+    private lateinit var temperatureSeek: SeekBar
+    private lateinit var tintSeek: SeekBar
+    private lateinit var temperatureLabel: TextView
+    private lateinit var tintLabel: TextView
+    private lateinit var mixerLabels: Array<TextView>
+    private lateinit var mixerSeeks: Array<SeekBar>
+    private var whiteBalanceEnabled = false
+    private var temperature = 5500
+    private var tint = 0
+    private val channelMix = intArrayOf(100, 0, 0, 0, 100, 0, 0, 0, 100)
+    private var updatingControls = false
     private var renderToken = 0
     private var temporaryRawFile: File? = null
     private var selectedName: String = "aerochrome"
@@ -86,52 +94,113 @@ class MainActivity : Activity() {
             isEnabled = false
             setOnClickListener { createExportDocument() }
         }
-        profileSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                AerochromeProcessor.CaptureProfile.entries.map { it.label }
-            )
+        content.addView(sectionTitle("WHITE BALANCE"))
+        whiteBalanceSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("As decoded", "Daylight · 5500 K", "Cloudy · 6500 K", "Shade · 7500 K",
+                    "Tungsten · 3200 K", "Fluorescent · 4000 K", "Custom"))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    selectedProfile = AerochromeProcessor.CaptureProfile.entries[position]
+                    if (updatingControls) return
+                    when (position) {
+                        0 -> { whiteBalanceEnabled = false; temperature = 5500; tint = 0 }
+                        1 -> setWhiteBalance(5500, 0)
+                        2 -> setWhiteBalance(6500, 0)
+                        3 -> setWhiteBalance(7500, 0)
+                        4 -> setWhiteBalance(3200, 0)
+                        5 -> setWhiteBalance(4000, 0)
+                        6 -> whiteBalanceEnabled = true
+                    }
+                    syncWhiteBalanceControls()
                     renderLook()
                 }
                 override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             }
         }
-        strengthLabel = TextView(this).apply {
-            text = "Aerochrome strength: 75%"
-            textSize = 14f
-            setPadding(0, dp(8), 0, 0)
-        }
-        strengthSeekBar = SeekBar(this).apply {
-            max = 100
-            progress = 75
+        content.addView(whiteBalanceSpinner)
+        temperatureLabel = TextView(this).apply { textSize = 13f }
+        content.addView(temperatureLabel)
+        temperatureSeek = SeekBar(this).apply {
+            max = 800
+            progress = 350
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    strengthLabel.text = "Aerochrome strength: $progress%"
+                    temperature = 2000 + progress * 10
+                    temperatureLabel.text = "Temperature: " + temperature + " K"
+                    if (fromUser) { whiteBalanceEnabled = true; selectCustomWhiteBalance() }
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                 override fun onStopTrackingTouch(seekBar: SeekBar?) { renderLook() }
             })
         }
+        content.addView(temperatureSeek)
+        tintLabel = TextView(this).apply { textSize = 13f }
+        content.addView(tintLabel)
+        tintSeek = SeekBar(this).apply {
+            max = 200
+            progress = 100
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    tint = progress - 100
+                    tintLabel.text = "Tint: " + if (tint > 0) "+$tint" else tint.toString()
+                    if (fromUser) { whiteBalanceEnabled = true; selectCustomWhiteBalance() }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) { renderLook() }
+            })
+        }
+        content.addView(tintSeek)
 
-        content.addView(title)
-        content.addView(subtitle)
-        content.addView(importButton)
-        content.addView(status)
-        content.addView(preview, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        content.addView(sectionTitle("RGB CHANNEL MIXER"))
         content.addView(TextView(this).apply {
-            text = "Capture filter profile"
-            textSize = 13f
-            setPadding(0, dp(12), 0, 0)
+            text = "Each output channel mixes the original R, G and B channels. Values are percentages; negative values subtract and values above 100 amplify."
+            textSize = 12f
         })
-        content.addView(profileSpinner)
-        content.addView(strengthLabel)
-        content.addView(strengthSeekBar)
+        mixerLabels = Array(9) { TextView(this) }
+        mixerSeeks = Array(9) { index ->
+            SeekBar(this).apply {
+                max = 400
+                progress = if (index % 4 == 0) 300 else 200
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        channelMix[index] = progress - 200
+                        updateMixerLabel(index)
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) { renderLook() }
+                })
+            }
+        }
+        val rowNames = listOf("RED OUTPUT", "GREEN OUTPUT", "BLUE OUTPUT")
+        for (row in 0..2) {
+            content.addView(TextView(this).apply {
+                text = rowNames[row]
+                textSize = 14f
+                setPadding(0, dp(10), 0, 0)
+            })
+            for (column in 0..2) {
+                val index = row * 3 + column
+                content.addView(mixerLabels[index].apply { textSize = 12f })
+                content.addView(mixerSeeks[index])
+            }
+        }
+        content.addView(Button(this).apply {
+            text = "Reset channel mixer"
+            setOnClickListener { resetMixer() }
+        })
+        content.addView(Button(this).apply {
+            text = "Reset white balance"
+            setOnClickListener {
+                updatingControls = true
+                whiteBalanceSpinner.setSelection(0)
+                updatingControls = false
+                whiteBalanceEnabled = false
+                temperature = 5500
+                tint = 0
+                syncWhiteBalanceControls()
+                renderLook()
+            }
+        })
         content.addView(details)
         content.addView(exportButton)
         val scroll = ScrollView(this).apply { addView(content) }
@@ -139,6 +208,51 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
+    }
+
+    private fun sectionTitle(value: String) = TextView(this).apply {
+        text = value
+        textSize = 16f
+        setPadding(0, dp(16), 0, dp(4))
+    }
+
+    private fun setWhiteBalance(kelvin: Int, tintValue: Int) {
+        whiteBalanceEnabled = true
+        temperature = kelvin
+        tint = tintValue
+    }
+
+    private fun syncWhiteBalanceControls() {
+        updatingControls = true
+        temperatureSeek.progress = ((temperature - 2000) / 10).coerceIn(0, 800)
+        tintSeek.progress = (tint + 100).coerceIn(0, 200)
+        temperatureLabel.text = "Temperature: " + temperature + " K"
+        tintLabel.text = "Tint: " + if (tint > 0) "+$tint" else tint.toString()
+        updatingControls = false
+    }
+
+    private fun selectCustomWhiteBalance() {
+        if (whiteBalanceSpinner.selectedItemPosition != 6) {
+            updatingControls = true
+            whiteBalanceSpinner.setSelection(6)
+            updatingControls = false
+        }
+    }
+
+    private fun updateMixerLabel(index: Int) {
+        val source = listOf("Red input", "Green input", "Blue input")[index % 3]
+        val value = channelMix[index]
+        mixerLabels[index].text = source + ": " + if (value > 0) "+$value%" else "$value%"
+    }
+
+    private fun resetMixer() {
+        val defaults = intArrayOf(100, 0, 0, 0, 100, 0, 0, 0, 100)
+        for (i in 0..8) {
+            channelMix[i] = defaults[i]
+            mixerSeeks[i].progress = defaults[i] + 200
+            updateMixerLabel(i)
+        }
+        renderLook()
     }
 
     private fun openImagePicker() {
@@ -222,7 +336,7 @@ class MainActivity : Activity() {
                     details.text = info
                     if (oldWorking != null && oldWorking !== oldSource && oldWorking !== bitmap) oldWorking.recycle()
                     if (oldSource != null && oldSource !== oldWorking && oldSource !== bitmap) oldSource.recycle()
-                    status.text = "Image ready. Choose a capture profile and adjust the Aerochrome strength."
+                    status.text = "Image ready. Adjust white balance and the RGB channel mixer."
                     exportButton.isEnabled = true
                     renderLook()
                 }
@@ -239,19 +353,21 @@ class MainActivity : Activity() {
     }
 
 
-    /** Render from the untouched decoded source on a worker thread using the tested channel-mix engine. */
+    /** Re-render every adjustment from the untouched decoded source. */
     private fun renderLook() {
         val source = sourceBitmap ?: return
         val token = ++renderToken
-        val profile = selectedProfile
-        val strength = strengthSeekBar.progress
-        status.text = "Rendering Aerochrome…"
+        val temp = temperature
+        val tintValue = tint
+        val mix = channelMix.copyOf()
+        val useWhiteBalance = whiteBalanceEnabled
+        status.text = "Rendering preview…"
         executor.execute {
             var rendered: Bitmap? = null
             try {
                 val input = IntArray(source.width * source.height)
                 source.getPixels(input, 0, source.width, 0, 0, source.width, source.height)
-                val output = AerochromeProcessor.apply(input, profile, strength)
+                val output = AerochromeProcessor.apply(input, temp, tintValue, mix, useWhiteBalance)
                 rendered = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
                 rendered!!.setPixels(output, 0, source.width, 0, 0, source.width, source.height)
                 runOnUiThread {
@@ -262,18 +378,16 @@ class MainActivity : Activity() {
                     val previous = workingBitmap
                     workingBitmap = rendered
                     preview.setImageBitmap(rendered)
-                    if (previous != null && previous !== source && previous !== rendered && !previous.isRecycled) {
-                        previous.recycle()
-                    }
-                    status.text = "Aerochrome preview ready · ${profile.label} · $strength%."
+                    if (previous != null && previous !== source && previous !== rendered && !previous.isRecycled) previous.recycle()
+                    status.text = "Preview ready · WB " +
+                        (if (useWhiteBalance) temp.toString() + " K / tint " + tintValue else "as decoded") +
+                        " · custom RGB mix."
                     exportButton.isEnabled = true
                 }
             } catch (e: Exception) {
                 rendered?.recycle()
                 runOnUiThread {
-                    if (token == renderToken) {
-                        status.text = "Aerochrome rendering failed: ${e.message ?: "processing error"}"
-                    }
+                    if (token == renderToken) status.text = "Rendering failed: " + (e.message ?: "processing error")
                 }
             }
         }
