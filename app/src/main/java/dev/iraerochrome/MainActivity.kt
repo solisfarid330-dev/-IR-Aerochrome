@@ -9,12 +9,17 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.exifinterface.media.ExifInterface
+import dev.iraerochrome.raw.AerochromeProcessor
 import dev.iraerochrome.raw.LibRawDecoder
 import java.io.File
 import java.io.InputStream
@@ -29,6 +34,12 @@ class MainActivity : Activity() {
     private lateinit var details: TextView
     private lateinit var exportButton: Button
     private var workingBitmap: Bitmap? = null
+    private var sourceBitmap: Bitmap? = null
+    private lateinit var profileSpinner: Spinner
+    private lateinit var strengthSeekBar: SeekBar
+    private lateinit var strengthLabel: TextView
+    private var selectedProfile = AerochromeProcessor.CaptureProfile.FULL_SPECTRUM
+    private var renderToken = 0
     private var temporaryRawFile: File? = null
     private var selectedName: String = "aerochrome"
     private var loadToken = 0
@@ -75,6 +86,36 @@ class MainActivity : Activity() {
             isEnabled = false
             setOnClickListener { createExportDocument() }
         }
+        profileSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                AerochromeProcessor.CaptureProfile.entries.map { it.label }
+            )
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    selectedProfile = AerochromeProcessor.CaptureProfile.entries[position]
+                    renderLook()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+        }
+        strengthLabel = TextView(this).apply {
+            text = "Aerochrome strength: 75%"
+            textSize = 14f
+            setPadding(0, dp(8), 0, 0)
+        }
+        strengthSeekBar = SeekBar(this).apply {
+            max = 100
+            progress = 75
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    strengthLabel.text = "Aerochrome strength: $progress%"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) { renderLook() }
+            })
+        }
 
         content.addView(title)
         content.addView(subtitle)
@@ -83,6 +124,14 @@ class MainActivity : Activity() {
         content.addView(preview, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
+        content.addView(TextView(this).apply {
+            text = "Capture filter profile"
+            textSize = 13f
+            setPadding(0, dp(12), 0, 0)
+        })
+        content.addView(profileSpinner)
+        content.addView(strengthLabel)
+        content.addView(strengthSeekBar)
         content.addView(details)
         content.addView(exportButton)
         val scroll = ScrollView(this).apply { addView(content) }
@@ -163,13 +212,19 @@ class MainActivity : Activity() {
                     }
                     temporaryRawFile?.delete()
                     temporaryRawFile = newTemporary
+                    val oldSource = sourceBitmap
+                    val oldWorking = workingBitmap
+                    sourceBitmap = bitmap
                     workingBitmap = bitmap
                     selectedName = name
                     preview.setImageBitmap(bitmap)
                     preview.visibility = View.VISIBLE
                     details.text = info
-                    status.text = "Image ready. Your original file has not been changed."
+                    if (oldWorking != null && oldWorking !== oldSource && oldWorking !== bitmap) oldWorking.recycle()
+                    if (oldSource != null && oldSource !== oldWorking && oldSource !== bitmap) oldSource.recycle()
+                    status.text = "Image ready. Choose a capture profile and adjust the Aerochrome strength."
                     exportButton.isEnabled = true
+                    renderLook()
                 }
             } catch (e: Exception) {
                 newTemporary?.delete()
@@ -177,6 +232,47 @@ class MainActivity : Activity() {
                     if (token == loadToken) {
                         status.text = "Could not open image: ${e.message ?: "decode error"}"
                         exportButton.isEnabled = workingBitmap != null
+                    }
+                }
+            }
+        }
+    }
+
+
+    /** Render from the untouched decoded source on a worker thread. */
+    private fun renderLook() {
+        val source = sourceBitmap ?: return
+        val token = ++renderToken
+        val profile = selectedProfile
+        val strength = strengthSeekBar.progress
+        status.text = "Rendering Aerochrome…"
+        executor.execute {
+            var rendered: Bitmap? = null
+            try {
+                val input = IntArray(source.width * source.height)
+                source.getPixels(input, 0, source.width, 0, 0, source.width, source.height)
+                val output = AerochromeProcessor.apply(input, profile, strength)
+                rendered = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+                rendered!!.setPixels(output, 0, source.width, 0, 0, source.width, source.height)
+                runOnUiThread {
+                    if (token != renderToken || isFinishing) {
+                        rendered?.recycle()
+                        return@runOnUiThread
+                    }
+                    val previous = workingBitmap
+                    workingBitmap = rendered
+                    preview.setImageBitmap(rendered)
+                    if (previous != null && previous !== source && previous !== rendered && !previous.isRecycled) {
+                        previous.recycle()
+                    }
+                    status.text = "Aerochrome preview ready · ${profile.label} · $strength%."
+                    exportButton.isEnabled = true
+                }
+            } catch (e: Exception) {
+                rendered?.recycle()
+                runOnUiThread {
+                    if (token == renderToken) {
+                        status.text = "Aerochrome rendering failed: ${e.message ?: "processing error"}"
                     }
                 }
             }
@@ -250,7 +346,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         loadToken++
-        executor.shutdown()
+        renderToken++
+        executor.shutdownNow()
         temporaryRawFile?.delete()
         cacheDir.listFiles()?.filter { it.name.startsWith("selected-") }?.forEach { it.delete() }
         super.onDestroy()
