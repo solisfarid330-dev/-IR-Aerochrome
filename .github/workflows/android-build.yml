@@ -47,8 +47,10 @@ jobs:
             -ProfileName -ProfileToneCurve \
             -ProfileHueSatMapDims -ProfileLookTableDims \
             samples/*.DNG
-      - name: Prepare persistent Android signing key
-        if: github.event_name != 'pull_request'
+      # Signing is intentionally optional during development. With no secrets,
+      # Gradle uses its normal debug key. Configure persistent signing at release time.
+      - name: Prepare optional persistent Android signing key
+        if: github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 != ''
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -56,9 +58,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for name in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Missing required GitHub Actions secret: $name"
+              echo "::error::Persistent signing is partially configured; missing $name"
               exit 1
             fi
           done
@@ -80,9 +82,6 @@ jobs:
           set -euo pipefail
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | tee apk-signature.txt
-          if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
-            grep -F "Signer #1 certificate SHA-256 digest: bb0b7f6900aeb2cc7d6a3f3ef384f5c821bcc036ebca5142d5ffd614c4c3406d" apk-signature.txt
-          fi
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
