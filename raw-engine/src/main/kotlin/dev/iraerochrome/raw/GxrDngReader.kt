@@ -1,5 +1,7 @@
 package dev.iraerochrome.raw
 
+import kotlin.math.roundToInt
+
 /**
  * Minimal, defensive TIFF/DNG reader for the Ricoh GXR S10 samples.
  *
@@ -148,6 +150,7 @@ object GxrDngReader {
             1, 2, 6, 7 -> 1
             3, 8 -> 2
             4, 9 -> 4
+            5, 10 -> 8
             else -> throw IllegalArgumentException("Unsupported TIFF field type ${e.type}")
         }
         require(e.count <= Int.MAX_VALUE) { "TIFF field is too large" }
@@ -156,13 +159,29 @@ object GxrDngReader {
         require(p >= 0 && p.toLong() + total <= b.size) { "TIFF field points outside file" }
         return List(e.count.toInt()) { i ->
             val at = p + i * unit
-            when (unit) {
-                1 -> b[at].toInt() and 0xff
-                2 -> u16(b, at)
-                else -> u32(b, at)
-            }.toLong()
+            when (e.type) {
+                5 -> {
+                    val numerator = u32(b, at)
+                    val denominator = u32(b, at + 4)
+                    require(denominator != 0L) { "TIFF rational has a zero denominator" }
+                    (numerator.toDouble() / denominator.toDouble()).roundToInt().toLong()
+                }
+                10 -> {
+                    val numerator = s32(b, at)
+                    val denominator = s32(b, at + 4)
+                    require(denominator != 0) { "TIFF signed rational has a zero denominator" }
+                    (numerator.toDouble() / denominator.toDouble()).roundToInt().toLong()
+                }
+                else -> when (unit) {
+                    1 -> b[at].toInt() and 0xff
+                    2 -> u16(b, at)
+                    else -> u32(b, at)
+                }.toLong()
+            }
         }
     }
+
+    private fun s32(b: ByteArray, p: Int): Int = u32(b, p).toInt()
 
     private fun u16(b: ByteArray, p: Int): Int {
         require(p >= 0 && p + 2 <= b.size) { "Unexpected end of TIFF data" }
