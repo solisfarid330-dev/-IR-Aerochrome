@@ -13,12 +13,13 @@ object AerochromeProcessor {
         source: IntArray,
         temperatureKelvin: Int,
         tint: Int,
-        channelMix: IntArray
+        channelMix: IntArray,
+        whiteBalanceEnabled: Boolean = true
     ): IntArray {
         require(channelMix.size == 9) { "Channel mixer requires nine values." }
         val temp = temperatureKelvin.coerceIn(2000, 10000)
         val tintValue = tint.coerceIn(-100, 100) / 100f
-        val gains = whiteBalanceGains(temp, tintValue)
+        val gains = if (whiteBalanceEnabled) whiteBalanceGains(temp, tintValue) else floatArrayOf(1f, 1f, 1f)
         val matrix = channelMix.map { it.coerceIn(-200, 200) / 100f }
 
         return IntArray(source.size) { index ->
@@ -58,11 +59,11 @@ object AerochromeProcessor {
             blue = 1f
         }
         val safe = floatArrayOf(red, green, blue).map { it.coerceIn(0.15f, 1f) }
-        val neutral = safe.maxOrNull()?.coerceAtLeast(0.001f) ?: 1f
+        val baseline = floatArrayOf(1f, 0.938f, 0.988f)
         return floatArrayOf(
-            safe[0] / neutral,
-            (safe[1] / neutral * (1f + tint * 0.22f)).coerceIn(0.1f, 2f),
-            safe[2] / neutral
+            (safe[0] / baseline[0]).coerceIn(0.25f, 2f),
+            (safe[1] / baseline[1] * (1f + tint * 0.22f)).coerceIn(0.25f, 2f),
+            (safe[2] / baseline[2]).coerceIn(0.25f, 2f)
         )
     }
 
