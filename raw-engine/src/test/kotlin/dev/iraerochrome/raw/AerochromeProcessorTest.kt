@@ -11,7 +11,7 @@ class AerochromeProcessorTest {
     @Test
     fun identityMixerAtNeutralWhiteBalancePreservesPixels() {
         val pixels = intArrayOf(0xff123456.toInt(), 0xffabcdef.toInt(), 0xff808080.toInt())
-        assertContentEquals(pixels, AerochromeProcessor.apply(pixels, 6600, 0, identity))
+        assertContentEquals(pixels, AerochromeProcessor.apply(pixels, 5500, 0, identity))
     }
 
     @Test
