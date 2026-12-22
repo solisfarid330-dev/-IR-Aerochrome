@@ -239,7 +239,7 @@ class MainActivity : Activity() {
     }
 
 
-    /** Render from the untouched decoded source on a worker thread. */
+    /** Render from the untouched decoded source on a worker thread using the tested channel-mix engine. */
     private fun renderLook() {
         val source = sourceBitmap ?: return
         val token = ++renderToken
