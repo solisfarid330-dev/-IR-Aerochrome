@@ -16,18 +16,18 @@ class GxrDngReaderTest {
         put16(bytes, 8, 12)
 
         val entries = listOf(
-            Triple(256, 3, 2),       // width
-            Triple(257, 3, 1),       // height
-            Triple(258, 3, 12),      // bits per sample
-            Triple(259, 3, 1),       // uncompressed
-            Triple(262, 3, 32803),   // CFA
+            Triple(256, 3, 2 shl 16),       // width
+            Triple(257, 3, 1 shl 16),       // height
+            Triple(258, 3, 12 shl 16),      // bits per sample
+            Triple(259, 3, 1 shl 16),       // uncompressed
+            Triple(262, 3, 32803 shl 16),   // CFA
             Triple(273, 4, 8 + 2 + 12 * 12 + 4), // strip offset
-            Triple(277, 3, 1),       // samples per pixel
-            Triple(278, 3, 1),       // rows per strip
+            Triple(277, 3, 1 shl 16),       // samples per pixel
+            Triple(278, 3, 1 shl 16),       // rows per strip
             Triple(279, 4, 3),       // strip byte count
             Triple(33421, 3, 0x00020002), // CFA repeat 2x2
             Triple(33422, 1, 0x00010102), // CFA pattern R,G,G,B
-            Triple(50717, 3, 4095)   // white level
+            Triple(50717, 3, 4095 shl 16)   // white level
         )
         entries.forEachIndexed { index, (tag, type, value) ->
             val p = 10 + index * 12
