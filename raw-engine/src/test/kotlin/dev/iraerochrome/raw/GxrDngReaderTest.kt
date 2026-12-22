@@ -54,15 +54,22 @@ class GxrDngReaderTest {
     }
 
     @Test
-    fun readsRepositoryGxrFullSpectrumSample() {
-        val sample = java.io.File("../samples/R0014846.DNG")
-        assertEquals(true, sample.isFile, "Repository sample must be present in CI checkout")
-        val raw = GxrDngReader.read(sample.readBytes())
-        assertEquals(3672, raw.width)
-        assertEquals(2748, raw.height)
-        assertEquals(12, raw.bitsPerSample)
-        assertEquals(3672 * 2748, raw.pixels.size)
-        assertContentEquals(intArrayOf(0, 1, 1, 2), raw.cfaPattern)
+    fun readsAllRepositoryGxrSamples() {
+        val samples = listOf(
+            Triple("R0014846.DNG", 3672, 2748),
+            Triple("R0014834.DNG", 3672, 2748),
+            Triple("R0013371.DNG", 2760, 2748)
+        )
+        for ((filename, expectedWidth, expectedHeight) in samples) {
+            val sample = java.io.File("../samples/$filename")
+            assertEquals(true, sample.isFile, "Repository sample must be present in CI checkout: $filename")
+            val raw = GxrDngReader.read(sample.readBytes())
+            assertEquals(expectedWidth, raw.width, filename)
+            assertEquals(expectedHeight, raw.height, filename)
+            assertEquals(12, raw.bitsPerSample, filename)
+            assertEquals(expectedWidth * expectedHeight, raw.pixels.size, filename)
+            assertContentEquals(intArrayOf(1, 0, 2, 1), raw.cfaPattern, filename)
+        }
     }
 
     private fun put16(b: ByteArray, p: Int, v: Int) {
