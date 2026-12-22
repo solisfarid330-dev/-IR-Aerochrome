@@ -38,9 +38,6 @@ Java_dev_iraerochrome_raw_LibRawDecoder_nativeDecodeToBitmap(
     params->output_bps = 8;
     params->output_color = 1;
     params->use_camera_wb = 1;
-    params->no_auto_bright = 1;
-    params->gamm[0] = 1.0;
-    params->gamm[1] = 1.0;
 
     result = raw.dcraw_process();
     if (result != LIBRAW_SUCCESS) {
