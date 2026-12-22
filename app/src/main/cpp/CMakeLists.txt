@@ -15,6 +15,8 @@ endif()
 
 set(LIBRAW_ROOT "${libraw_SOURCE_DIR}")
 file(GLOB_RECURSE LIBRAW_SOURCES CONFIGURE_DEPENDS "${LIBRAW_ROOT}/src/*.cpp")
+# Exclude optional Phase One translation units not used in LibRaw's standard library build.
+list(FILTER LIBRAW_SOURCES EXCLUDE REGEX "/(preprocessing|postprocessing)/[^/]*_ph\\.cpp$")
 
 add_library(libraw_static STATIC ${LIBRAW_SOURCES})
 target_include_directories(libraw_static PUBLIC
