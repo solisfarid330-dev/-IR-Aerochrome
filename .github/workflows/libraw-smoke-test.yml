@@ -1,0 +1,58 @@
+name: LibRaw sample compatibility
+
+on:
+  push:
+    paths:
+      - "samples/**"
+      - ".github/workflows/libraw-smoke-test.yml"
+  pull_request:
+    paths:
+      - "samples/**"
+      - ".github/workflows/libraw-smoke-test.yml"
+  workflow_dispatch:
+
+jobs:
+  decode-gxr-samples:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LibRaw command-line tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libraw-bin imagemagick
+
+      - name: Decode all Ricoh GXR DNG samples
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -x "$(command -v dcraw_emu)"
+          mkdir -p /tmp/libraw-output
+
+          decode_and_check() {
+            local input="$1"
+            local expected_a="$2"
+            local expected_b="$3"
+            local output="/tmp/libraw-output/$(basename "${input%.DNG}").tiff"
+
+            echo "::group::LibRaw decode: $input"
+            dcraw_emu -w -q 3 -T -Z "$output" "$input"
+            test -s "$output"
+
+            local dimensions
+            dimensions="$(identify -format '%w %h' "$output")"
+            echo "Decoded dimensions: $dimensions"
+
+            if [[ "$dimensions" != "$expected_a" && "$dimensions" != "$expected_b" ]]; then
+              echo "::error::Unexpected dimensions for $input: $dimensions"
+              exit 1
+            fi
+
+            echo "PASS: $input decoded to a valid TIFF."
+            echo "::endgroup::"
+          }
+
+          decode_and_check samples/R0014846.DNG "3672 2748" "2748 3672"
+          decode_and_check samples/R0014834.DNG "3672 2748" "2748 3672"
+          decode_and_check samples/R0013371.DNG "2760 2748" "2748 2760"
