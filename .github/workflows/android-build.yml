@@ -50,7 +50,7 @@ jobs:
       # Signing is intentionally optional during development. With no secrets,
       # Gradle uses its normal debug key. Configure persistent signing at release time.
       - name: Prepare optional persistent Android signing key
-        if: github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 != ''
+        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
