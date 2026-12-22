@@ -30,11 +30,11 @@ object AerochromeProcessor {
 
     private fun tuning(profile: CaptureProfile): ProfileTuning = when (profile) {
         CaptureProfile.FULL_SPECTRUM ->
-            ProfileTuning(34f, 166f, 346f, 1.42f, 0.68f)
+            ProfileTuning(34f, 166f, 330f, 1.42f, 0.68f)
         CaptureProfile.YELLOW_12 ->
-            ProfileTuning(26f, 154f, 350f, 1.35f, 0.64f)
+            ProfileTuning(26f, 154f, 334f, 1.35f, 0.64f)
         CaptureProfile.FOTGA_IR_PASS ->
-            ProfileTuning(42f, 174f, 342f, 1.48f, 0.72f)
+            ProfileTuning(42f, 174f, 326f, 1.48f, 0.72f)
     }
 
     private data class Hsv(val h: Float, val s: Float, val v: Float)
