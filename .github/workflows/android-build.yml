@@ -47,17 +47,50 @@ jobs:
             -ProfileName -ProfileToneCurve \
             -ProfileHueSatMapDims -ProfileLookTableDims \
             samples/*.DNG
+      - name: Prepare persistent Android signing key
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ir-aerochrome-signing.jks"
+          chmod 600 "$RUNNER_TEMP/ir-aerochrome-signing.jks"
+          echo "ANDROID_SIGNING_STORE_FILE=$RUNNER_TEMP/ir-aerochrome-signing.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_SIGNING_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_SIGNING_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_SIGNING_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build debug APK
         shell: bash
         run: |
           set -o pipefail
           gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee android-build.log
+      - name: Verify APK signature
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | tee apk-signature.txt
+          if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
+            grep -F "Signer #1 certificate SHA-256 digest: bb0b7f6900aeb2cc7d6a3f3ef384f5c821bcc036ebca5142d5ffd614c4c3406d" apk-signature.txt
+          fi
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ir-aerochrome-build-diagnostics
-          path: android-build.log
+          path: |
+            android-build.log
+            apk-signature.txt
           if-no-files-found: warn
       - name: Upload debug APK
         if: success()
