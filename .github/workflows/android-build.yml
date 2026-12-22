@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "app/**"
+      - "raw-engine/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/android-build.yml"
