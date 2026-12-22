@@ -64,9 +64,8 @@ object AerochromeProcessor {
             val outG = (g + (mixedG - g) * amount).coerceIn(0f, 1f)
             val outB = (b + (mixedB - b) * amount).coerceIn(0f, 1f)
             val a = pixel and -0x1000000
-            a or
-                (outR * 255f).roundToInt().coerceIn(0, 255) shl 16 or
-                (outG * 255f).roundToInt().coerceIn(0, 255) shl 8 or
+            a or ((outR * 255f).roundToInt().coerceIn(0, 255) shl 16) or
+                ((outG * 255f).roundToInt().coerceIn(0, 255) shl 8) or
                 (outB * 255f).roundToInt().coerceIn(0, 255)
         }
     }
