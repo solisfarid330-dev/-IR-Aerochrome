@@ -59,7 +59,7 @@ object AerochromeProcessor {
             blue = 1f
         }
         val safe = floatArrayOf(red, green, blue).map { it.coerceIn(0.15f, 1f) }
-        val baseline = floatArrayOf(1f, 0.938f, 0.988f)
+        val baseline = floatArrayOf(1f, 0.933f, 0.872f)
         return floatArrayOf(
             (safe[0] / baseline[0]).coerceIn(0.25f, 2f),
             (safe[1] / baseline[1] * (1f + tint * 0.22f)).coerceIn(0.25f, 2f),
