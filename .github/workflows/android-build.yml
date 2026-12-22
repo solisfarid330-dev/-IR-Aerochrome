@@ -34,6 +34,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Inspect embedded DNG color metadata
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libimage-exiftool-perl
+          exiftool -G1 -s \
+            -Make -Model -UniqueCameraModel -DNGVersion \
+            -ColorMatrix1 -ColorMatrix2 \
+            -CameraCalibration1 -CameraCalibration2 \
+            -ForwardMatrix1 -ForwardMatrix2 \
+            -AsShotNeutral -AnalogBalance \
+            -ProfileName -ProfileToneCurve \
+            -ProfileHueSatMapDims -ProfileLookTableDims \
+            samples/*.DNG
       - name: Build debug APK
         shell: bash
         run: |
