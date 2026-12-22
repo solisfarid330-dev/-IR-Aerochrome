@@ -14,22 +14,41 @@ class AerochromeProcessorTest {
     }
 
     @Test
-    fun fullSpectrumMovesGreenTowardRedAndRedTowardGreen() {
+    fun saturatedGreenBecomesStrongMagentaRed() {
         val green = intArrayOf(0xff00ff00.toInt())
-        val red = intArrayOf(0xffff0000.toInt())
-        val renderedGreen = AerochromeProcessor.apply(
+        val output = AerochromeProcessor.apply(
             green, AerochromeProcessor.CaptureProfile.FULL_SPECTRUM, 100
         )[0]
-        val renderedRed = AerochromeProcessor.apply(
-            red, AerochromeProcessor.CaptureProfile.FULL_SPECTRUM, 100
-        )[0]
+        val r = (output ushr 16) and 0xff
+        val g = (output ushr 8) and 0xff
+        val b = output and 0xff
+        assertTrue(r > 240, "foliage red channel should be strong")
+        assertTrue(b > 100, "foliage should gain a magenta component")
+        assertTrue(r > g * 3, "foliage should no longer look green")
+    }
 
-        val greenOutR = (renderedGreen ushr 16) and 0xff
-        val greenOutG = (renderedGreen ushr 8) and 0xff
-        val redOutR = (renderedRed ushr 16) and 0xff
-        val redOutG = (renderedRed ushr 8) and 0xff
-        assertTrue(greenOutR > greenOutG)
-        assertTrue(redOutG > redOutR)
+    @Test
+    fun neutralAndUnrelatedRedAndBlueRemainStable() {
+        val pixels = intArrayOf(
+            0xff808080.toInt(),
+            0xffff0000.toInt(),
+            0xff0000ff.toInt()
+        )
+        val output = AerochromeProcessor.apply(
+            pixels, AerochromeProcessor.CaptureProfile.FULL_SPECTRUM, 100
+        )
+        assertContentEquals(pixels, output)
+    }
+
+    @Test
+    fun yellowGreenVegetationIsAlsoTargeted() {
+        val yellowGreen = intArrayOf(0xff80c020.toInt())
+        val output = AerochromeProcessor.apply(
+            yellowGreen, AerochromeProcessor.CaptureProfile.YELLOW_12, 100
+        )[0]
+        val r = (output ushr 16) and 0xff
+        val g = (output ushr 8) and 0xff
+        assertTrue(r > g, "yellow-green foliage should shift toward red")
     }
 
     @Test
