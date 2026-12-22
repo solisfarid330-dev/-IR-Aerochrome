@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "IR-Aerochrome"
-include(":app")
+include(":app", ":raw-engine")
