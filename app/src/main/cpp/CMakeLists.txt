@@ -8,7 +8,10 @@ FetchContent_Declare(
     GIT_TAG 0.21.3
     GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(libraw)
+FetchContent_GetProperties(libraw)
+if(NOT libraw_POPULATED)
+    FetchContent_Populate(libraw)
+endif()
 
 set(LIBRAW_ROOT "${libraw_SOURCE_DIR}")
 file(GLOB_RECURSE LIBRAW_SOURCES CONFIGURE_DEPENDS "${LIBRAW_ROOT}/src/*.cpp")
