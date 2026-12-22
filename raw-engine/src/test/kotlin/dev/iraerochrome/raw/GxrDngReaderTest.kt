@@ -68,7 +68,7 @@ class GxrDngReaderTest {
             assertEquals(expectedHeight, raw.height, filename)
             assertEquals(12, raw.bitsPerSample, filename)
             assertEquals(expectedWidth * expectedHeight, raw.pixels.size, filename)
-            assertContentEquals(intArrayOf(1, 0, 2, 1), raw.cfaPattern, filename)
+            assertContentEquals(intArrayOf(0, 1, 1, 2), raw.cfaPattern, filename)
         }
     }
 
