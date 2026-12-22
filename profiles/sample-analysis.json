@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "camera": "RICOH GXR S10",
+  "raw": {
+    "format": "DNG/TIFF",
+    "byteOrder": "MM",
+    "compression": 1,
+    "bitsPerSample": 12,
+    "photometricInterpretation": 32803,
+    "cfaPattern": [0, 1, 1, 2],
+    "blackLevel": 0,
+    "whiteLevel": 4095
+  },
+  "captureProfiles": [
+    {
+      "id": "full-spectrum",
+      "label": "Full spectrum — no external filter",
+      "sample": "samples/R0014846.DNG",
+      "dimensions": [3672, 2748],
+      "rawSiteMeanRGGB": [486.9, 557.3, 560.6, 279.5],
+      "normalizedMeanRGGB": [0.871, 0.998, 1.002, 0.500]
+    },
+    {
+      "id": "yellow-12",
+      "label": "Tiffen Yellow 12",
+      "sample": "samples/R0014834.DNG",
+      "dimensions": [3672, 2748],
+      "rawSiteMeanRGGB": [249.6, 251.4, 253.6, 50.6],
+      "normalizedMeanRGGB": [0.989, 0.995, 1.005, 0.200]
+    },
+    {
+      "id": "fotga-ir-pass",
+      "label": "Fotga variable IR-pass (nominal 530–750 nm class)",
+      "sample": "samples/R0013371.DNG",
+      "dimensions": [2760, 2748],
+      "rawSiteMeanRGGB": [957.0, 639.8, 651.4, 402.5],
+      "normalizedMeanRGGB": [1.482, 0.988, 1.012, 0.623]
+    }
+  ],
+  "measurementNotes": [
+    "RGGB site order follows the DNG CFA pattern [0,1,1,2].",
+    "Means are whole-frame sensor-site means before demosaic or white balance.",
+    "Green normalization uses the mean of the two green-site means.",
+    "The captures depict different scenes and exposure conditions; these are diagnostic observations, not calibrated filter transmission curves or final rendering coefficients.",
+    "Do not apply these measurements as global exposure multipliers."
+  ]
+}
