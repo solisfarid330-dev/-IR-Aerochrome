@@ -53,5 +53,6 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
+    implementation(project(":raw-engine"))
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 }
