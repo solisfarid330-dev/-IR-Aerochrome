@@ -9,6 +9,7 @@ val signingKeyAlias = System.getenv("ANDROID_SIGNING_KEY_ALIAS")
 val signingKeyPassword = System.getenv("ANDROID_SIGNING_KEY_PASSWORD")
 
 android {
+    sourceSets.getByName("main").java.srcDir("../raw-engine/src/main/kotlin")
     namespace = "dev.iraerochrome"
     compileSdk = 35
     ndkVersion = "27.2.12479018"
@@ -53,6 +54,5 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    implementation(project(":raw-engine"))
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 }
