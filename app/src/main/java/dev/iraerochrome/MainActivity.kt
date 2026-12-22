@@ -94,6 +94,13 @@ class MainActivity : Activity() {
             isEnabled = false
             setOnClickListener { createExportDocument() }
         }
+        content.addView(title)
+        content.addView(subtitle)
+        content.addView(importButton)
+        content.addView(status)
+        content.addView(preview, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         content.addView(sectionTitle("WHITE BALANCE"))
         whiteBalanceSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
