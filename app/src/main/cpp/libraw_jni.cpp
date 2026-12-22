@@ -9,6 +9,7 @@
 
 #define LOG_TAG "IR-Aerochrome"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
 extern "C"
 JNIEXPORT jobject JNICALL
@@ -38,6 +39,17 @@ Java_dev_iraerochrome_raw_LibRawDecoder_nativeDecodeToBitmap(
     params->output_bps = 8;
     params->output_color = 1;
     params->use_camera_wb = 1;
+    // Explicitly apply the camera color matrix/calibration parsed from DNG metadata.
+    // LibRaw defaults this on for DNG, but set it here so the RAW color path is intentional.
+    params->use_camera_matrix = 1;
+
+    const auto &color = raw.imgdata.color;
+    LOGI("DNG color metadata: camera=%s, ICC profile bytes=%u, "
+         "illuminants=%u/%u, camera-matrix[0]=%.6f,%.6f,%.6f,%.6f",
+         raw.imgdata.idata.model, color.profile_length,
+         color.dng_color[0].illuminant, color.dng_color[1].illuminant,
+         color.cmatrix[0][0], color.cmatrix[0][1],
+         color.cmatrix[0][2], color.cmatrix[0][3]);
 
     result = raw.dcraw_process();
     if (result != LIBRAW_SUCCESS) {
